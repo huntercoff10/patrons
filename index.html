@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>patrons-mediator for safer future</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        glassslate: 'rgba(15, 23, 42, 0.75)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Base styling & scrollbar */
+        body { margin: 0; overflow: hidden; background-color: #020617; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.3); border-radius: 4px; }
+
+        /* Space Comet Background Elements */
+        #space-bg { position: absolute; inset: 0; z-index: -3; overflow: hidden; background: radial-gradient(circle at bottom, #0f172a 0%, #020617 100%); }
+        .star { position: absolute; background: white; border-radius: 50%; opacity: 0.8; animation: twinkle 3s infinite ease-in-out alternate; }
+        @keyframes twinkle { 0% { opacity: 0.3; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1.2); } }
+
+        .comet {
+            position: absolute; width: 2px; height: 35px;
+            background: linear-gradient(to bottom, rgba(52,211,153,1), transparent);
+            border-radius: 50%;
+            transform: rotate(-45deg);
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            0% { transform: translate(10vw, -10vh) rotate(-45deg); opacity: 1; }
+            100% { transform: translate(-50vw, 100vh) rotate(-45deg); opacity: 0; }
+        }
+        .bg-slider {
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          z-index: -1;
+          background-color: #000; / Fallback color */
+        }
+       .bg-slide {
+         position: absolute;
+         top: 0;
+         left: 0;
+         width: 50%;
+         height: 50%;
+         background-size: cover;
+         background-position: center;
+         background-repeat: no-repeat;
+         opacity: 0;
+         animation: fadeLoop 2s infinite ease-in-out;
+        }
+
+/* Image sources & staggered delay (4 seconds per image) */
+       .bg-slide:nth-child(1) {
+         background-image: url('#');
+         animation-delay: 0.5s;
+        }
+       .bg-slide:nth-child(2) {
+         background-image: url('#');
+         animation-delay: 0.5s;
+        }
+       .bg-slide:nth-child(3) {
+         background-image: url('#');
+         animation-delay: 0.5s;
+        }
+       .bg-slide:nth-child(4) {
+         background-image: url('#');
+         animation-delay: 0.5s;
+        }
+
+/* Crossfade animation keyframe logic */
+       @keyframes fadeLoop {
+         0% { opacity: 0; }
+         10% { opacity: 1; } / Fade in /
+         25% { opacity: 1; } / Hold visible /
+         35% { opacity: 0; } / Fade out */
+         100% { opacity: 0; }
+        }
+
+/* Optional dark overlay to keep text legible */
+       .bg-overlay {
+         position: fixed;
+         top: 0;
+         left: 0;
+         width: 100%;
+         height: 100%;
+         background: rgba(0, 0, 0, 0.4);
+         z-index: -1;
+       }
+
+/* Foreground page content */
+      .content {
+          position: relative;
+          color: #ffffff;
+          text-align: center;
+          padding-top: 20vh;
+      }
+
+        /* Glowing Neon Bulb */
+        .neon-glow { filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.8)) drop-shadow(0 0 30px rgba(52, 211, 153, 0.5)); }
+
+        /* Rotating Glowing Border Effect for Slabs */
+        .glowing-border-wrapper {
+            position: relative; overflow: hidden; border-radius: 1rem; padding: 2px;
+            transition: transform 0.2s;
+        }
+        .glowing-border-wrapper::before {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: conic-gradient(transparent, transparent, transparent, #34d399);
+            animation: borderRotate 4s linear infinite;
+            z-index: 0;
+        }
+        @keyframes borderRotate { 100% { transform: rotate(360deg); } }
+
+        .glowing-inner { position: relative; z-index: 1; border-radius: 0.9rem; background: #0f172a; height: 100%; }
+
+        /* Accordion Transitions */
+        .slab-content { max-height: 70px; overflow: hidden; transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1); mask-image: linear-gradient(to bottom, black 40%, transparent 100%); }
+        .slab-content.expanded { max-height: 800px; mask-image: none; }
+
+        /* Home Curtain Transition */
+        #homeCurtain { transition: transform 0.8s cubic-bezier(0.65, 0, 0.35, 1); }
+        .curtain-up { transform: translateY(-100%); }
+    </style>
+</head>
+<body class="text-slate-100 font-sans antialiased selection:bg-blue-500/30 flex justify-center items-center h-[100dvh] w-screen">
+    <div class="bg-slider">
+    <div class="bg-slide"></div>
+    <div class="bg-slide"></div>
+    <div class="bg-slide"></div>
+    <div class="bg-slide"></div>
+  </div>
+
+  <!-- Optional readability dark tint -->
+  <div class="bg-overlay"></div>
+    <div id="space-bg"></div>
+    <main class="relative w-full h-full max-w-md bg-transparent overflow-hidden border-x border-slate-800/40 shadow-2xl flex flex-col">
+        <section id="homeCurtain" class="absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col justify-center items-center p-8 overflow-y-auto custom-scrollbar">
+            <div class="relative flex flex-col items-center text-center space-y-6 z-10 w-full">
+                <div class="relative p-6 bg-slate-900/50 rounded-full border border-blue-500/30 shadow-2xl">
+                    <i data-lucide="accessibility" class="w-20 h-20 text-white-400 neon-glow animate-pulse"></i>
+                </div>
+                <a href="#">
+                    <h1 class="text-6xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-teal-200 to-blue-600 uppercase">
+                        Patrons
+                    </h1>
+                </a>
+                
+                <h2 class="text-xl font-bold text-slate-200 px-2 leading-snug">
+                    "Making mobility Convenient,Effective and more affordable."
+                </h2>
+                
+                <div class="text-sm text-slate-400 mt-4 leading-relaxed font-light">
+                    Imagine a world where no one is in desperation because of mobility. We make mobility possible for those in need and give them the chance to come out of the desperation: using some tech and realistic views, and<br> 
+                    <p class="text-xl font-bold text-slate-200 px-2 leading-snug mt-2">let's make our community grow!</p>
+                </div>
+
+                <button onclick="toggleCurtain(true)" class="mt-8 w-full bg-gradient-to-r from-blue-500 to-teal-400 hover:from-blue-400 hover:to-teal-300 text-slate-950 font-black py-4 px-6 rounded-2xl flex items-center justify-center space-x-3 shadow-[0_0_20px_rgba(52,211,153,0.4)] transition-all active:scale-95 group">
+                    <span class="tracking-widest text-sm">KNOW MORE</span>
+                    <i data-lucide="rocket" class="w-5 h-5 group-hover:-translate-y-1 group-hover:translate-x-1 transition-transform"></i>
+                </button>
+            </div>
+        </section>
+
+        <header id="appHeader" class="bg-slate-950/80 backdrop-blur-md border-b border-slate-800 px-6 py-4 flex justify-between items-center z-40 sticky top-0 hidden">
+            <div class="flex items-center space-x-2">
+                <i data-lucide="accessibility" class="w-5 h-5 text-blue-400 neon-glow"></i>
+                <span class="font-black text-sm tracking-widest text-white uppercase">Patrons</span>
+            </div>
+            <button onclick="triggerAdminLogin()" id="adminBadge" class="flex items-center space-x-1.5 bg-slate-900 border border-slate-700 rounded-full px-3 py-1 text-[10px] font-mono tracking-wider text-slate-400 transition-colors hover:bg-slate-800">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-500" id="adminIndicator"></span>
+                <span id="adminText">USER</span>
+            </button>
+        </header>
+
+        <div id="coreViewport" class="flex-1 overflow-y-auto custom-scrollbar p-5 pb-24 hidden relative z-30">
+            
+            <div id="view-report" class="space-y-6">
+                <div class="grid grid-cols-3 gap-2 bg-slate-900/80 p-1.5 rounded-xl border border-slate-800 backdrop-blur-sm">
+                    <button onclick="switchReportTab('overview')" id="btn-report-overview" class="bg-blue-500/20 text-blue-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase transition-all">Explanatiom</button>
+                    <button onclick="switchReportTab('explanations')" id="btn-report-explanations" class="text-slate-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase hover:text-blue-300 transition-all">Analysis</button>
+                    <button onclick="switchReportTab('milestones')" id="btn-report-milestones" class="text-slate-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase hover:text-blue-300 transition-all">Milestones</button>
+                </div>
+              
+
+                <div id="tab-overview" class="space-y-5">
+                    <div class="text-center mb-4"><span class="text-blue-400 font-mono tracking-widest text-xs uppercase bg-blue-950/50 px-3 py-1 rounded-full border border-blue-800">Basic Summary</span></div>
+                    <div class="glowing-border-wrapper cursor-pointer" onclick="toggleSlab(this)">
+                        <div class="glowing-inner p-5 flex flex-col">
+                            <h4 class="text-sm font-black uppercase text-rose-300 mb-2 flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4"></i> Concept Title</h4>
+                            <div class="slab-content text-xs text-slate-300 leading-relaxed font-light">
+                                Smart Wheelchair Conversion Kit/Add on for normal mechanical wheelchairs to turn into affordable easy operated motorized electrical wheelchairs.                            </div>
+                            <div class="text-center mt-2 text-[10px] text-blue-500 font-mono slab-indicator">Tap to expand ↓</div>
+                        </div>
+                    </div>
+                    <div class="glowing-border-wrapper cursor-pointer" onclick="toggleSlab(this)">
+                        <div class="glowing-inner p-5 flex flex-col">
+                            <h4 class="text-sm font-black uppercase text-blue-300 mb-2 flex items-center gap-2"><i data-lucide="circle-fading-arrow-up" class="w-4 h-4"></i> Your Life, Improved with mobility and reduced dependence.</h4>
+                            <div class="slab-content text-xs text-slate-300 leading-relaxed font-light">
+                                The idea is an affordable, attachable motor box designed to easily mount onto standard mechanical wheelchairs, using external gear drives to instantly transform manual seating into a fully automated power wheelchair. Operated seamlessly through a dedicated mobile application or direct joystick control, the system incorporates hands-free voice communication and real-time emergency alerting that automatically dispatches SOS notifications to designated guardians or emergency contacts when assistance is needed. By providing a high-functionality, low-cost alternative to expensive electric wheelchairs, this compact unit also drastically simplifies maintenance—allowing users to easily detach and send only the machinery box for repairs without being deprived of their primary wheelchair.
+                            </div>
+                            <div class="text-center mt-2 text-[10px] text-blue-500 font-mono slab-indicator">Tap to expand ↓</div>
+                        </div>
+                    </div>
+
+                    <div class="glowing-border-wrapper cursor-pointer" onclick="toggleSlab(this)">
+                        <div class="glowing-inner p-5 flex flex-col">
+                            <h4 class="text-sm font-black uppercase text-teal-300 mb-2 flex items-center gap-2"><i data-lucide="infinity" class="w-4 h-4"></i>Advantages</h4>
+                            <div class="slab-content text-xs text-slate-300 leading-relaxed font-light">
+                              
+                              1.Mechanical normal wheelchairs can be turned into smart motorized ones in an affordable way.<br>
+                              2.mental and physical suppression of mechanical wheelchair users can be reduced.<br>
+                              3.Dependency of wheelchair users for mobility can be greatly reduced.<br>
+                              4.Motorized smart wheelchairs can be made available to those in need in an affordable way.<br>
+                              5.Repair hurdles and maintenence of the machinery becomes more convenient.   <br>                         </div>
+                            <div class="text-center mt-2 text-[10px] text-blue-500 font-mono slab-indicator">Tap to expand ↓</div>
+                        </div>
+                    </div>
+                  <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center mt-6 shadow-inner">
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400 block mb-4">Basic working</span>
+                        <div class="flex items-center justify-between px-1">
+                            <div class="flex flex-col items-center flex-1"><i data-lucide="face-slightly-frowning" class="w-6 h-6 text-rose-400 mb-2"></i><span class="text-[9px] font-mono font-bold">Mechanical wheelchair</span></div>
+                            <i data-lucide="chevrons-right" class="w-4 h-4 text-blue-500 animate-pulse"></i>
+                            <div class="flex flex-col items-center flex-1"><i data-lucide="circle-plus" class="w-6 h-6 text-teal-400 mb-2"></i><span class="text-[9px] font-mono font-bold">Attachment of Add on</span></div>
+                            <i data-lucide="chevrons-right" class="w-4 h-4 text-blue-500 animate-pulse"></i>
+                            <div class="flex flex-col items-center flex-1"><i data-lucide="face-slightly-smiling-plus" class="w-6 h-6 text-blue-400 mb-2"></i><span class="text-[9px] font-mono font-bold text-blue-200">Motorized Electrical wheelchair.</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-explanations" class="space-y-5 hidden">
+                    <div class="glowing-border-wrapper cursor-pointer" onclick="toggleSlab(this)">
+                        <div class="glowing-inner p-5 bg-rose-950/20">
+                            <h4 class="text-sm font-black uppercase text-rose-400 mb-2 flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4"></i> Problems Observed</h4>
+                            <div class="slab-content text-xs text-slate-300 leading-relaxed font-mono">
+                              1.Relying on others for every basic human movement.<br>
+                              2.Users who use normal wheelchair faces a brutal physical consequences like hand blisters,etc.<br>
+                              3.The astronomical prices of Electrical wheelchairs make the normal families completely unaffordable.<br>
+                              4.High Import Reliance & Lack of Local Manufacturing.<br>
+                              5.Severe Maintenance & Repair Hurdles.<br>
+                            </div>
+                            <div class="text-center mt-2 text-[10px] text-rose-500 font-mono slab-indicator">Tap to expand ↓</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center mt-6 shadow-inner">
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400 block mb-4">Basic working</span>
+                        <div class="flex items-center justify-between px-1">
+                            <div class="flex flex-col items-center flex-1"><i data-lucide="face-slightly-frowning" class="w-6 h-6 text-rose-400 mb-2"></i><span class="text-[9px] font-mono font-bold">Mechanical wheelchair</span></div>
+                            <i data-lucide="chevrons-right" class="w-4 h-4 text-blue-500 animate-pulse"></i>
+                            <div class="flex flex-col items-center flex-1"><i data-lucide="circle-plus" class="w-6 h-6 text-teal-400 mb-2"></i><span class="text-[9px] font-mono font-bold">Attachment of Add on</span></div>
+                            <i data-lucide="chevrons-right" class="w-4 h-4 text-blue-500 animate-pulse"></i>
+                            <div class="flex flex-col items-center flex-1"><i data-lucide="face-slightly-smiling-plus" class="w-6 h-6 text-blue-400 mb-2"></i><span class="text-[9px] font-mono font-bold text-blue-200">Motorized Electrical wheelchair.</span></div>
+                        </div>
+                    </div>
+
+                                      
+
+                    <div class="glowing-border-wrapper cursor-pointer" onclick="toggleSlab(this)">
+                        <div class="glowing-inner p-5">
+                            <h4 class="text-sm font-black uppercase text-indigo-300 mb-2 flex items-center gap-2"><i data-lucide="target" class="w-4 h-4"></i> Why is it important solve?</h4>
+                            <div class="slab-content text-xs text-slate-300 leading-relaxed font-light">
+                              Among Kerala's wheelchair dependent population, an estimated 92.5% rely entirely on manual, mechanical wheelchairs, while only 7.5% have access to motorized electric wheelchairs.The 92.5% using manual electric wheelchair experiences the abrupt or gradual loss of personal autonomy frequently leads to severe mental breakdowns, as the necessity of constantly asking for assistance just to shift position, move a few feet, or accomplish basic daily tasks feels deeply overwhelming and degrading. This heavy weight of total dependency cultivates a quiet desperation to remain inside the house, leading many to choose self-imposed isolation over the exhausting vulnerability of relying on others for every basic human movement.
+                              For wheelchair users, manually propelling standard equipment takes a brutal, cumulative physical toll. Day after day of gripping and pulling heavy metal wheels leaves palms, hands, and fingers covered in raw wounds, painful blisters, and deep friction sores, alongside severe chronic joint strain in the wrists and shoulders. While motorized electric wheelchairs could eliminate this physical trauma and restore a vital degree of personal freedom, their astronomical prices make them completely unaffordable for most families already overwhelmed by mounting medical expenses and caretaking costs.
+                              This financial barrier creates a stark and painful reality in Kerala. According to state disability survey data, there is a massive disparity in wheelchair accessibility across the state.This overwhelming imbalance is rarely a matter of preference. Standard manual wheelchairs cost a fraction of electric models, which typically range from ₹40,000 to well over ₹4Lakhs—putting them far out of reach for average income households. As a result, the vast majority of Kerala's differently abled population remains trapped in a distressing cycle of physical pain, hand injuries, and mental fatigue. Thus thousands of individuals continue to suffer in silence, confined to their homes and stripped of the dignity and independence that powered mobility could provide.
+                            </div>
+                            <div class="text-center mt-2 text-[10px] text-blue-500 font-mono slab-indicator">Tap to expand ↓</div>
+                        </div>
+                    </div>
+
+                    <div class="glowing-border-wrapper cursor-pointer" onclick="toggleSlab(this)">
+                        <div class="glowing-inner p-5">
+                            <h4 class="text-sm font-black uppercase text-orange-300 mb-2 flex items-center gap-2"><i data-lucide="circle-alert" class="w-4 h-4"></i> Limitations of existing solutions</h4>
+                            <div class="slab-content text-xs text-slate-300 leading-relaxed font-light">
+                              Even though Kerala Government has initiated so many projects for proper plastic waste mangement,they face so many limitations.
+                              Government plastic waste projects face heavy public backlash because residents suffer a financial loss by handing valuable recyclables—like bottles and cardboard—to official collectors for free, whereas local scrap shops pay cash for them.
+                              Small groups producing minimal waste are frustrated regarding the constant user fee they have to pay as they are generating lower waste materials than those generating high and all of them has to give the same amount.
+                              local authorities rely heavily on strict administrative penalties and fines to force compliance. Thereby making the public to be a part of the initiatives just to escape from those arrears leaving the responsibility and civic senae aside.Consequently, bachelors and small households generating minimal waste bypass the system entirely—selling profitable items to scrap shops and illegally dumping the rest—which completely undermines the core purpose of these municipal green policies.
+                              Kerala's waste management initiatives face deep public friction primarily because residents experience a glaring financial loss: instead of earning valuable cash from local scrap dealers for recyclable items like clean plastic bottles, metal cans, and cardboard, they must hand these materials over for free while simultaneously paying a mandatory fixed monthly fee to government collectors like the Haritha Karma Sena.
+                              Thrust on decentralised solutions, handing over to piggeries, handover to HKSThe decentralised solutions are often not working. there are no qualified technical agencies, this leads to people being averse to operate household system. Community solutions are not objected to and hence ULBs are hesitant in allocating land to the project. Current large capacity project require large extent of landmotorized electric wheelchairs could eliminate this physical and mental trauma and restore a vital degree of personal freedom, their astronomical prices make them completely unaffordable for most families already overwhelmed by mounting medical expenses and caretaking costs.
+                            </div>
+                            <div class="text-center mt-2 text-[10px] text-blue-500 font-mono slab-indicator">Tap to expand ↓</div>
+                        </div>
+                    </div>
+
+                    <div class="glowing-border-wrapper cursor-pointer" onclick="toggleSlab(this)">
+                        <div class="glowing-inner p-5">
+                            <h4 class="text-sm font-black uppercase text-cyan-300 mb-2 flex items-center gap-2"><i data-lucide="trending-up" class="w-4 h-4"></i>Expected outcome</h4>
+                            <div class="slab-content text-xs text-slate-300 leading-relaxed font-light">
+                                Every differently abled individuals suffering to move themselves whether living with lifelong conditions or adapting to sudden, life-altering accidents and those individuals meant to use a wheelchair because of sudden accident or incidents like fracture who are also reluctant to move to electrical motorized wheelchairs due to various factors can restore their personal freedom atleast to an extent and also making them free from mental and physical suppression.
+                            </div>
+                            <div class="text-center mt-2 text-[10px] text-blue-500 font-mono slab-indicator">Tap to expand ↓</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="tab-milestones" class="space-y-6 hidden">
+                    <div class="bg-slate-900 border border-slate-800 p-6 rounded-xl relative overflow-hidden">
+                        <div class="absolute inset-0 bg-blue-500/5 z-0"></div>
+                        <span class="relative z-10 text-[11px] font-mono uppercase tracking-widest text-blue-400 block text-center mb-4">Master Progression Map</span>
+                        
+                        <div class="space-y-4 relative z-10">
+                            <div class="flex justify-between items-end font-mono">
+                                <span class="text-slate-200 text-sm font-bold"><a href="https://yip.kerala.gov.in" target="_blank" class="hover:underline">Submitted in Young Innovators Program</a></span>
+                                <span class="text-blue-400 font-black text-2xl neon-glow">10%</span>
+                            </div>
+                            <div class="w-full h-4 bg-slate-950 border border-slate-800 rounded-full overflow-hidden shadow-inner relative">
+                                <div class="h-full bg-gradient-to-r from-teal-500 to-blue-400 transition-all duration-1000 ease-out absolute left-0 top-0" style="width: 10%"></div>
+                                <div class="h-full w-2 bg-white absolute top-0 blur-[2px]" style="left: 10%"></div>
+                            </div>
+                        </div>
+                        
+                        <p class="relative z-10 text-xs text-slate-400 mt-6 text-center italic font-light">"The journey to zero mobility constrains begins with a single spark."</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-media" class="space-y-6 hidden">
+                <div class="grid grid-cols-3 gap-2 bg-slate-900/80 p-1.5 rounded-xl border border-slate-800">
+                    <button onclick="switchMediaFilter('img')" id="flt-media-img" class="bg-blue-500/20 text-blue-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase transition-all">Images</button>
+                    <button onclick="switchMediaFilter('vid')" id="flt-media-vid" class="text-slate-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase hover:text-blue-300 transition-all">Videos/Audios</button>
+                    <button onclick="switchMediaFilter('oth')" id="flt-media-oth" class="text-slate-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase hover:text-blue-300 transition-all">Others</button>
+                </div>
+                
+                <p class="text-[10px] text-slate-500 font-mono text-center px-4">Files are strictly bound to local/server storage parameters. Admin clearance required to bypass locks.</p>
+
+                <div id="mediaGrid" class="grid grid-cols-2 gap-3"></div>
+            </div>
+
+            <div id="view-about" class="space-y-8 hidden">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 class="text-sm font-black uppercase tracking-widest text-blue-400 flex items-center gap-2"><i data-lucide="users" class="w-4 h-4"></i> Team Patrons Members</h3>
+                    <button onclick="addTeamMember()" id="addMemberBtn" class="hidden bg-blue-500/20 hover:bg-blue-500 border border-blue-500/50 text-blue-400 hover:text-slate-950 font-mono text-[10px] px-3 py-1 rounded transition-all font-bold">+ ADD NODE</button>
+                </div>
+
+                <div id="teamContainer" class="space-y-4"></div>
+
+                <div class="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl relative overflow-hidden mt-8">
+                    <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-teal-500/5 z-0 pointer-events-none"></div>
+                    <div class="relative z-10 flex items-center justify-between mb-4">
+                        <h3 class="text-xs font-mono uppercase tracking-widest text-teal-400 font-bold">Message us</h3>
+                    </div>
+                    
+                    <form onsubmit="sendComms(event)" class="relative z-10 space-y-4">
+                        <div>
+                            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Target</label>
+                            <input type="text" id="targetEmailDisplay" readonly class="w-full bg-slate-950/50 border border-slate-800 rounded-lg p-2 text-xs font-mono text-blue-400 focus:outline-none" value="Will be available soon">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Message</label>
+                            <textarea id="commsMsg" required rows="4" class="w-full bg-slate-950/80 border border-slate-700 focus:border-blue-500 transition-colors p-3 text-xs rounded-lg text-slate-200 resize-none placeholder:text-slate-600" placeholder="Enter message parameters..."></textarea>
+                        </div>
+                        
+                        <button type="submit" class="w-full bg-gradient-to-r from-teal-500 to-blue-500 hover:from-teal-400 hover:to-blue-400 text-slate-950 font-black tracking-widest text-[11px] py-3 rounded-xl flex items-center justify-center gap-2 transition-all shadow-[0_0_15px_rgba(20,184,166,0.3)]">
+                            <i data-lucide="send" class="w-4 h-4"></i><span>DISPATCH TO GMAIL</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <nav id="appNavBar" class="absolute bottom-0 left-0 right-0 h-20 bg-slate-950/95 backdrop-blur-md border-t border-slate-800/80 flex justify-around items-center px-2 z-40 hidden pb-2">
+            <button onclick="toggleCurtain(false)" class="flex flex-col items-center gap-1 text-slate-500 hover:text-blue-400 transition-colors w-16">
+                <i data-lucide="home" class="w-5 h-5"></i><span class="text-[9px] font-mono font-bold tracking-widest">HOME</span>
+            </button>
+            <button onclick="switchMainView('report')" id="nav-report" class="nav-item flex flex-col items-center gap-1 text-blue-400 w-16 transition-colors">
+                <i data-lucide="file-bar-chart-2" class="w-5 h-5"></i><span class="text-[9px] font-mono font-bold tracking-widest">REPORT</span>
+            </button>
+            <button onclick="switchMainView('media')" id="nav-media" class="nav-item flex flex-col items-center gap-1 text-slate-500 hover:text-blue-400 w-16 transition-colors">
+                <i data-lucide="clapperboard" class="w-5 h-5"></i><span class="text-[9px] font-mono font-bold tracking-widest">MEDIA</span>
+            </button>
+            <button onclick="switchMainView('about')" id="nav-about" class="nav-item flex flex-col items-center gap-1 text-slate-500 hover:text-blue-400 w-16 transition-colors">
+                <i data-lucide="users" class="w-5 h-5"></i><span class="text-[9px] font-mono font-bold tracking-widest">ABOUT</span>
+            </button>
+        </nav>
+
+        <div id="securityModal" class="absolute inset-0 z-[100] bg-slate-950/95 backdrop-blur-sm flex justify-center items-center opacity-0 pointer-events-none transition-opacity duration-300">
+            <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl w-72 text-center space-y-5 shadow-2xl scale-95 transition-transform duration-300" id="securityBox">
+                <div class="mx-auto w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.2)]"><i data-lucide="lock" class="w-6 h-6"></i></div>
+                <div>
+                    <h4 class="text-sm font-black uppercase tracking-wider text-slate-200">Admin Bypass Protocol</h4>
+                    <p class="text-[10px] text-slate-500 font-mono mt-1">Enter 4-digit numeric verification pattern</p>
+                </div>
+                <input type="password" id="adminPinInput" maxlength="4" class="w-full text-center tracking-[1em] text-lg font-mono bg-slate-950 border border-slate-700 rounded-lg py-3 text-blue-400 focus:outline-none focus:border-blue-500" placeholder="••••">
+                <div class="flex space-x-2 text-[11px] font-mono font-bold">
+                    <button onclick="closeSecurityModal()" class="w-1/2 bg-slate-800 py-2.5 rounded-lg text-slate-400 hover:bg-slate-700 hover:text-white uppercase transition-colors">Abort</button>
+                    <button onclick="verifyPin()" class="w-1/2 bg-blue-600 py-2.5 rounded-lg text-slate-100 hover:bg-blue-500 uppercase transition-colors">Verify</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="lightbox" class="hidden fixed inset-0 z-[200] bg-slate-950/95 backdrop-blur-lg flex flex-col justify-center items-center p-4">
+            <button onclick="closeLightbox()" class="absolute top-6 right-6 bg-slate-800/50 hover:bg-rose-500/80 border border-slate-700 text-white p-2.5 rounded-full transition-colors z-10 shadow-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <div id="lightboxContent" class="w-full max-w-md max-h-[70vh] flex items-center justify-center relative shadow-2xl"></div>
+            <p id="lightboxTitle" class="text-sm font-mono text-blue-400 mt-6 tracking-wider text-center font-bold px-4"></p>
+            <a id="lightboxDownloadBtn" target="_blank" download class="mt-4 bg-slate-900 border border-slate-700 hover:border-blue-500 text-slate-200 hover:text-blue-400 px-6 py-2.5 text-xs font-mono font-bold tracking-widest uppercase rounded-xl flex items-center gap-2 cursor-pointer transition-all">
+                <i data-lucide="download" class="w-4 h-4"></i> Download File
+            </a>
+        </div>
+</div>
+    </main>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // ------------------ ANIMATED BACKGROUND LOGIC ------------------
+        function generateSpace() {
+            const spaceBg = document.getElementById('space-bg');
+            for(let i=0; i<60; i++) {
+                let star = document.createElement('div');
+                star.className = 'star';
+                star.style.width = Math.random() * 3 + 'px';
+                star.style.height = star.style.width;
+                star.style.left = Math.random() * 100 + 'vw';
+                star.style.top = Math.random() * 100 + 'vh';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                spaceBg.appendChild(star);
+            }
+            for(let i=0; i<5; i++) {
+                let comet = document.createElement('div');
+                comet.className = 'comet';
+                comet.style.left = Math.random() * 100 + 'vw';
+                comet.style.top = (Math.random() * 50 - 50) + 'vh';
+                comet.style.animationDelay = Math.random() * 5 + 's';
+                comet.style.animationDuration = (Math.random() * 2 + 2) + 's';
+                spaceBg.appendChild(comet);
+            }
+        }
+        generateSpace();
+
+        // ------------------ GLOBAL STATE ------------------
+        let isAdmin = false;
+        const ADMIN_PIN = "7009";
+        let activeMediaCategory = 'img';
+        let pendingMediaAction = null;
+
+        let mediaData = [
+            { id: 'm1', type: 'img', title: 'Product front view', src: 'front.png', locked: true },
+            { id: 'm2', type: 'img', title: 'Product left view', src: 'left.png', locked: true },
+            { id: 'm3', type: 'img', title: 'Product back view', src: 'back.png', locked: true },
+            { id: 'm7', type: 'img', title: 'Product right view', src: 'right.png', locked: true },
+            { id: 'm8', type: 'img', title: 'nil', src: '#', locked: true },
+            { id: 'm10', type: 'img', title: 'nil', src: '#', locked: true },
+            { id: 'm11', type: 'img', title: 'nil', src: '#', locked: true },
+            { id: 'm12', type: 'img', title: 'nil', src: '#', locked: true },
+            { id: 'm13', type: 'img', title: 'nil', src: '#', locked: true },
+            { id: 'm9', type: 'oth', title: 'nil', src: '#', locked: true },
+            { id: 'm14', type: 'vid', title: 'nil', src: '#', locked: true },
+            { id: 'm6', type: 'oth', title: 'nil', src:'#', locked: true },
+            { id: 'm19', type: 'oth', title: 'nil', src: '#', locked: true },
+            { id: 'm20', type: 'oth', title: 'nil', src: '#', locked: true },
+  ];
+
+        let teamData = [
+            { id: 1, name: "Muhammed Alyesah P.S", institution: "TTVHSS", age: 17, role: "Member" },
+            { id: 2, name: "Muhammed Sinan P.S", institution: "TTVHSS", age: 14, role: "Member" }
+        ];
+
+        // ------------------ UI NAVIGATION ------------------
+        function toggleCurtain(slideUp) {
+            const curtain = document.getElementById('homeCurtain');
+            const nav = document.getElementById('appNavBar');
+            const header = document.getElementById('appHeader');
+            const viewport = document.getElementById('coreViewport');
+
+            if(slideUp) {
+                curtain.classList.add('curtain-up');
+                setTimeout(() => {
+                    nav.classList.remove('hidden');
+                    header.classList.remove('hidden');
+                    viewport.classList.remove('hidden');
+                    switchMainView('report');
+                }, 400);
+            } else {
+                curtain.classList.remove('curtain-up');
+                nav.classList.add('hidden');
+                header.classList.add('hidden');
+                viewport.classList.add('hidden');
+            }
+        }
+
+        function switchMainView(viewId) {
+            ['report', 'media', 'about'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewId);
+                const btn = document.getElementById(`nav-${v}`);
+                if(v === viewId) {
+                    btn.classList.add('text-blue-400');
+                    btn.classList.remove('text-slate-500');
+                } else {
+                    btn.classList.remove('text-blue-400');
+                    btn.classList.add('text-slate-500');
+                }
+            });
+            document.getElementById('coreViewport').scrollTop = 0;
+            
+            if(viewId === 'media') renderMediaGrid();
+            if(viewId === 'about') renderTeamData();
+        }
+
+        // ------------------ REPORT LOGIC ------------------
+        function switchReportTab(tabId) {
+            ['overview', 'explanations', 'milestones'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabId);
+                const btn = document.getElementById(`btn-report-${t}`);
+                if(t === tabId) {
+                    btn.className = "bg-blue-500/20 text-blue-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase transition-all";
+                } else {
+                    btn.className = "text-slate-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase hover:text-blue-300 transition-all";
+                }
+            });
+        }
+
+        function toggleSlab(el) {
+            const content = el.querySelector('.slab-content');
+            const indicator = el.querySelector('.slab-indicator');
+            content.classList.toggle('expanded');
+            if(content.classList.contains('expanded')) {
+                indicator.innerText = "Tap to collapse ↑";
+            } else {
+                indicator.innerText = "Tap to expand ↓";
+            }
+        }
+
+        // ------------------ MEDIA LOGIC ------------------
+        function switchMediaFilter(cat) {
+            activeMediaCategory = cat;
+            ['img', 'vid', 'oth'].forEach(t => {
+                const btn = document.getElementById(`flt-media-${t}`);
+                if(t === cat) {
+                    btn.className = "bg-blue-500/20 text-blue-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase transition-all";
+                } else {
+                    btn.className = "text-slate-400 text-[11px] font-mono py-2 rounded-lg font-bold uppercase hover:text-blue-300 transition-all";
+                }
+            });
+            renderMediaGrid();
+        }
+
+        function renderMediaGrid() {
+            const grid = document.getElementById('mediaGrid');
+            grid.innerHTML = '';
+            
+            const filtered = mediaData.filter(m => m.type === activeMediaCategory);
+            
+            if(filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-2 text-center py-10 font-mono text-xs text-slate-500 uppercase tracking-widest border border-dashed border-slate-800 rounded-xl">No Database Records Found</div>`;
+                return;
+            }
+
+            filtered.forEach(asset => {
+                const card = document.createElement('div');
+                card.className = "relative bg-slate-900 rounded-xl overflow-hidden aspect-square border border-slate-800 shadow-md group select-none flex flex-col justify-end";
+                
+                let visualContent = '';
+                let overlayControls = '';
+
+                if(asset.locked) {
+                    visualContent = `
+                        <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center text-rose-500/80 z-10">
+                            <i data-lucide="lock" class="w-8 h-8 mb-2"></i>
+                            <span class="text-[9px] font-mono tracking-widest uppercase">Admin Lock</span>
+                        </div>`;
+                    
+                    overlayControls = `
+                        <div class="absolute bottom-2 right-2 z-20">
+                            <button onclick="handleMediaAction('${asset.id}', 'unlock')" class="bg-rose-950/80 border border-rose-800 text-rose-400 p-2 rounded-lg hover:bg-rose-900 transition-colors shadow-lg active:scale-95"><i data-lucide="unlock" class="w-4 h-4"></i></button>
+                        </div>`;
+                } else {
+                    if(asset.type === 'vid') {
+                        visualContent = `<video src="${asset.src}" class="absolute inset-0 w-full h-full object-cover opacity-60" muted loop autoplay></video>`;
+                    } else if(asset.type === 'img') {
+                        visualContent = `<img src="${asset.src}" class="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:scale-110 transition-transform duration-700">`;
+                    } else {
+                        visualContent = `<div class="absolute inset-0 flex items-center justify-center bg-slate-950 text-blue-500/30"><i data-lucide="file-box" class="w-12 h-12"></i></div>`;
+                    }
+
+                    const openTrigger = `onclick="openLightbox('${asset.src}', '${asset.type}', '${asset.title.replace(/'/g,"\\'")}')"`;
+
+                    overlayControls = `
+                        <div class="absolute inset-0 z-10 cursor-pointer" ${openTrigger}></div>
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent pointer-events-none z-10"></div>
+                        
+                        <div class="absolute top-2 right-2 z-20 flex flex-col gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onclick="handleMediaAction('${asset.id}', 'lock')" class="bg-slate-900/90 border border-slate-700 text-slate-300 hover:text-rose-400 p-1.5 rounded shadow-lg backdrop-blur-sm"><i data-lucide="lock" class="w-3.5 h-3.5"></i></button>
+                            <button onclick="handleMediaAction('${asset.id}', 'delete')" class="bg-slate-900/90 border border-slate-700 text-slate-300 hover:text-red-500 p-1.5 rounded shadow-lg backdrop-blur-sm"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            <button ${openTrigger} class="bg-blue-950/90 border border-blue-800 text-blue-400 p-1.5 rounded shadow-lg backdrop-blur-sm"><i data-lucide="download" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    ${visualContent}
+                    ${overlayControls}
+                    <div class="relative z-10 p-2 pointer-events-none w-full">
+                        <p class="text-[9px] font-mono text-white truncate w-[80%]">${asset.title}</p>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function handleMediaAction(id, action) {
+            if(!isAdmin) {
+                pendingMediaAction = { id, action };
+                triggerAdminLogin();
+                return;
+            }
+            executeMediaAction(id, action);
+        }
+
+        function executeMediaAction(id, action) {
+            const index = mediaData.findIndex(m => m.id === id);
+            if(index === -1) return;
+
+            if(action === 'lock') {
+                mediaData[index].locked = true;
+            } else if(action === 'unlock') {
+                mediaData[index].locked = false;
+            } else if(action === 'delete') {
+                if(confirm("Confirm asset purge from system?")) {
+                    mediaData.splice(index, 1);
+                }
+            }
+            renderMediaGrid();
+        }
+
+        // Lightbox Functions
+        function openLightbox(src, type, title) {
+            const lb = document.getElementById('lightbox');
+            const content = document.getElementById('lightboxContent');
+            const titleEl = document.getElementById('lightboxTitle');
+            const dlBtn = document.getElementById('lightboxDownloadBtn');
+            
+            lb.classList.remove('hidden');
+            titleEl.innerText = title;
+            dlBtn.href = src;
+
+            if(type === 'vid') {
+                content.innerHTML = `<video src="${src}" class="max-w-full max-h-full rounded-xl border border-slate-700" controls autoplay></video>`;
+            } else if (type === 'img') {
+                content.innerHTML = `<img src="${src}" class="max-w-full max-h-full rounded-xl border border-slate-700 object-contain">`;
+            } else {
+                content.innerHTML = `<div class="bg-slate-900 border border-slate-700 p-10 rounded-xl text-center"><i data-lucide="file-box" class="w-16 h-16 text-blue-500 mx-auto mb-4"></i><p class="text-xs font-mono text-slate-400">Secure Document Package</p></div>`;
+            }
+            lucide.createIcons();
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').classList.add('hidden');
+            document.getElementById('lightboxContent').innerHTML = '';
+        }
+
+        // ------------------ ABOUT/TEAM LOGIC ------------------
+        function renderTeamData() {
+            const container = document.getElementById('teamContainer');
+            container.innerHTML = '';
+
+            teamData.forEach(member => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-900/40 border border-slate-800 p-4 rounded-xl flex justify-between items-center";
+                card.innerHTML = `
+                    <div class="flex-1 min-w-0 pr-2">
+                        <div class="flex items-center gap-2 mb-1">
+                            <h4 class="text-xs font-bold text-slate-100 truncate">${member.name}</h4>
+                            <span class="text-[9px] font-mono bg-slate-800 text-blue-400 px-1.5 rounded-sm">Age ${member.age}</span>
+                        </div>
+                        <p class="text-[10px] font-mono text-blue-500 tracking-wider uppercase font-bold truncate mb-0.5">${member.role}</p>
+                        <p class="text-[9px] font-mono text-slate-400 truncate"><i data-lucide="building" class="w-2.5 h-2.5 inline mr-1 -mt-0.5"></i>${member.institution}</p>
+                    </div>
+                    ${isAdmin ? `
+                        <div class="flex flex-col space-y-1 shrink-0 border-l border-slate-800 pl-2">
+                            <button onclick="editTeamMember(${member.id})" class="text-slate-500 hover:text-blue-400 bg-slate-950 p-1.5 rounded border border-slate-800"><i data-lucide="edit" class="w-3.5 h-3.5"></i></button>
+                            <button onclick="deleteTeamMember(${member.id})" class="text-slate-500 hover:text-rose-500 bg-slate-950 p-1.5 rounded border border-slate-800"><i data-lucide="trash" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    ` : ''}
+                `;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function addTeamMember() {
+            if (!isAdmin) return;
+            const name = prompt("Member Name:");
+            if (!name) return;
+            const institution = prompt("Institution:", "TTVHSS") || "TTVHSS";
+            const age = parseInt(prompt("Age:", "17"), 10) || 17;
+            const role = prompt("Role:", "Member") || "Member";
+            
+            teamData.push({ id: Date.now(), name, institution, age, role });
+            renderTeamData();
+        }
+
+        function editTeamMember(id) {
+            if (!isAdmin) return;
+            const member = teamData.find(m => m.id === id);
+            if (!member) return;
+            
+            const name = prompt("Update Name:", member.name);
+            if (name) member.name = name;
+            
+            const institution = prompt("Update Institution:", member.institution);
+            if (institution) member.institution = institution;
+            
+            const age = prompt("Update Age:", member.age);
+            if (age) member.age = parseInt(age, 10) || member.age;
+            
+            const role = prompt("Update Role:", member.role);
+            if (role) member.role = role;
+            
+            renderTeamData();
+        }
+
+        function deleteTeamMember(id) {
+            if (!isAdmin) return;
+            if (confirm("Remove team member?")) {
+                teamData = teamData.filter(m => m.id !== id);
+                renderTeamData();
+            }
+        }
+
+        function sendComms(e) {
+            e.preventDefault();
+            const msg = document.getElementById('commsMsg').value;
+            if (!msg.trim()) return;
+            alert("Message recorded for dispatch.");
+            document.getElementById('commsMsg').value = '';
+        }
+
+        // ------------------ ADMIN SECURITY SYSTEM ------------------
+        function triggerAdminLogin() {
+            if(isAdmin) {
+                isAdmin = false;
+                pendingMediaAction = null;
+                updateAdminUI();
+            } else {
+                document.getElementById('securityModal').classList.remove('opacity-0', 'pointer-events-none');
+                document.getElementById('securityBox').classList.remove('scale-95');
+                document.getElementById('adminPinInput').focus();
+            }
+        }
+
+        function closeSecurityModal() {
+            document.getElementById('securityModal').classList.add('opacity-0', 'pointer-events-none');
+            document.getElementById('securityBox').classList.add('scale-95');
+            document.getElementById('adminPinInput').value = '';
+            pendingMediaAction = null;
+        }
+
+        function verifyPin() {
+            const input = document.getElementById('adminPinInput').value;
+            if(input === ADMIN_PIN) {
+                isAdmin = true;
+                closeSecurityModal();
+                updateAdminUI();
+                
+                if(pendingMediaAction) {
+                    executeMediaAction(pendingMediaAction.id, pendingMediaAction.action);
+                    pendingMediaAction = null;
+                }
+            } else {
+                alert("ACCESS DENIED: Pattern Mismatch.");
+                closeSecurityModal();
+            }
+        }
+
+        document.getElementById('adminPinInput').addEventListener('input', (e) => {
+            if(e.target.value.length === 4) verifyPin();
+        });
+
+        function updateAdminUI() {
+            const badgeText = document.getElementById('adminText');
+            const badgeIndicator = document.getElementById('adminIndicator');
+            const badgeOuter = document.getElementById('adminBadge');
+            const addMemBtn = document.getElementById('addMemberBtn');
+
+            if(isAdmin) {
+                badgeText.innerText = "ADMIN ACTIVE";
+                badgeIndicator.className = "w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(52,211,153,1)]";
+                badgeOuter.className = "flex items-center space-x-1.5 bg-blue-950/40 border border-blue-700 rounded-full px-3 py-1 text-[10px] font-mono tracking-wider text-blue-400 cursor-pointer";
+                addMemBtn.classList.remove('hidden');
+            } else {
+                badgeText.innerText = "USER";
+                badgeIndicator.className = "w-1.5 h-1.5 rounded-full bg-slate-500";
+                badgeOuter.className = "flex items-center space-x-1.5 bg-slate-900 border border-slate-700 rounded-full px-3 py-1 text-[10px] font-mono tracking-wider text-slate-400 transition-colors hover:bg-slate-800 cursor-pointer";
+                addMemBtn.classList.add('hidden');
+            }
+
+            renderMediaGrid();
+            renderTeamData();
+        }
+
+        // Initial setup
+        renderTeamData();
+    </script>
+</body>
+</html>
